@@ -159,7 +159,7 @@ async fn shutdown_signal() {
 /// let options = ParentOptions::default();
 /// let enclaves = Arc::new(Enclaves::new());
 /// let router = create_router(options, enclaves);
-/// // Use with axum-test's TestServer or axum::serve
+/// // Use with tower::ServiceExt::oneshot or axum::serve
 /// ```
 pub fn create_router(options: ParentOptions, enclaves: Arc<Enclaves>) -> Router {
     let credentials = Arc::new(CredentialCache::new(options.role.clone()));

@@ -293,34 +293,11 @@ Returns true if a string starts with another string.
 "abc".startsWith("a") == true
 ```
 
-#### duration
-
-Duration parses the provided argument into a [`Value::Duration`] value. The argument must be string, and must be in the format of a duration.
-
-* `1h` parses as 1 hour
-* `1.5h` parses as 1 hour and 30 minutes
-* `1h30m` parses as 1 hour and 30 minutes
-* `1h30m1s` parses as 1 hour, 30 minutes, and 1 second
-* `1ms` parses as 1 millisecond
-* `1.5ms` parses as 1 millisecond and 500 microseconds
-* `1ns` parses as 1 nanosecond
-* `1.5ns` parses as 1 nanosecond (sub-nanosecond durations not supported)
-
-#### timestamp
-
-Timestamp parses the provided argument into a [`Value::Timestamp`] value.
-
-```
-timestamp("2024-04-09T18:58:44Z")
-```
-
 #### string
 
 Performs a type conversion on the target. The following conversions are currently supported:
 
 * `string` - Returns a copy of the target string.
-* `timestamp` - Returns the timestamp in RFC3339 format.
-* `duration` - Returns the duration in a string formatted like "72h3m0.5s".
 * `int` - Returns the integer value of the target.
 * `uint` - Returns the unsigned integer value of the target.
 * `float` - Returns the float value of the target.
@@ -456,24 +433,33 @@ Base64 decodes a string.
 
 #### date
 
-Converts a string into an internal date representation.
+Validates a `YYYY-MM-DD` string and returns it as an RFC 3339 timestamp at midnight UTC. Invalid dates (e.g. `2023-02-29`) produce an error.
 
 ```
-date("2024-04-09") == "2024-04-09T00:00:00Z"
+date("2024-04-09") == "2024-04-09T00:00:00+00:00"
 ```
+
+Dates are plain strings in a fixed-width UTC format, so comparison operators order them chronologically:
+
+```
+date(dob) < today_utc()
+```
+
+> **Note:** The CEL `timestamp()` and `duration()` built-ins are not available. They depend on the `chrono` crate, which is unmaintained ([RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543)), so the vault uses its own date functions instead.
 
 #### today_utc
 
-Returns today's date in UTC.
+Returns today's date (UTC) as an RFC 3339 timestamp at midnight UTC.
 
 ```
-today_utc() == "2024-04-09T00:00:00Z"
+today_utc() == "2024-04-09T00:00:00+00:00"
 ```
 
 #### age
 
-Returns the number of years from a given date.
+Returns the number of full years between a date and today (UTC), or `0` for a future date. Accepts a bare `YYYY-MM-DD` string or the output of `date()`.
 
 ```
 date("1986-12-11").age() == 37
+"1986-12-11".age() == 37
 ```

@@ -3,31 +3,55 @@
 
 //! HTTP integration tests for the parent vault API.
 //!
-//! These tests use `axum-test` to test the full HTTP request/response cycle
-//! through the Axum router with all middleware applied.
+//! These tests drive the full HTTP request/response cycle through the Axum
+//! router (with all middleware applied) via `tower::ServiceExt::oneshot`,
+//! without binding a socket.
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use std::sync::Arc;
 
-use axum::body::Bytes;
-use axum_test::TestServer;
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use axum::response::Response;
 use ciborium::Value as CborValue;
 use parent_vault::application::create_router;
 use parent_vault::configuration::ParentOptions;
 use parent_vault::enclaves::Enclaves;
+use tower::ServiceExt;
 
 const CBOR_CT: &str = "application/cbor";
 
-/// Creates a test server for HTTP integration testing.
+/// Creates a router for HTTP integration testing.
 ///
-/// Returns a configured `TestServer` with default options and no enclaves.
-/// The server includes the same middleware as production (body limit, timeout).
-fn create_test_server() -> TestServer {
+/// Returns the production router with default options and no enclaves,
+/// including the same middleware as production (body limit, timeout).
+fn create_test_router() -> Router {
     let options = ParentOptions::default();
     let enclaves = Arc::new(Enclaves::new());
-    let app = create_router(options, enclaves);
-    TestServer::new(app)
+    create_router(options, enclaves)
+}
+
+/// Sends a `GET` request for `uri` through the router.
+async fn get(uri: &str) -> Response {
+    let request = Request::get(uri).body(Body::empty()).unwrap();
+    create_test_router().oneshot(request).await.unwrap()
+}
+
+/// Sends a CBOR `POST /decrypt` request with `body` through the router.
+async fn post_decrypt(body: Vec<u8>) -> Response {
+    let request = Request::post("/decrypt")
+        .header(header::CONTENT_TYPE, CBOR_CT)
+        .body(Body::from(body))
+        .unwrap();
+    create_test_router().oneshot(request).await.unwrap()
+}
+
+/// Collects a response body and parses it as JSON.
+async fn json_body(response: Response) -> serde_json::Value {
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    serde_json::from_slice(&bytes).unwrap()
 }
 
 /// Build a CBOR map from `(key, value)` pairs, with text-typed keys.
@@ -72,16 +96,17 @@ fn valid_cbor_decrypt_request() -> Vec<u8> {
 
 #[tokio::test]
 async fn test_health_endpoint_returns_200() {
-    let server = create_test_server();
-    let response = server.get("/health").await;
-    response.assert_status_ok();
+    let response = get("/health").await;
+    assert_eq!(response.status(), StatusCode::OK);
 }
 
 #[tokio::test]
 async fn test_health_endpoint_returns_status_ok_body() {
-    let server = create_test_server();
-    let response = server.get("/health").await;
-    response.assert_json(&serde_json::json!({"status": "ok"}));
+    let response = get("/health").await;
+    assert_eq!(
+        json_body(response).await,
+        serde_json::json!({"status": "ok"})
+    );
 }
 
 // =============================================================================
@@ -90,10 +115,9 @@ async fn test_health_endpoint_returns_status_ok_body() {
 
 #[tokio::test]
 async fn test_enclaves_endpoint_returns_empty_array() {
-    let server = create_test_server();
-    let response = server.get("/enclaves").await;
-    response.assert_status_ok();
-    response.assert_json(&serde_json::json!([]));
+    let response = get("/enclaves").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await, serde_json::json!([]));
 }
 
 // =============================================================================
@@ -102,32 +126,21 @@ async fn test_enclaves_endpoint_returns_empty_array() {
 
 #[tokio::test]
 async fn test_decrypt_with_no_enclaves_returns_404() {
-    let server = create_test_server();
-    let response = server
-        .post("/decrypt")
-        .content_type(CBOR_CT)
-        .bytes(Bytes::from(valid_cbor_decrypt_request()))
-        .await;
-    response.assert_status_not_found();
-    let body: serde_json::Value = response.json();
+    let response = post_decrypt(valid_cbor_decrypt_request()).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let body = json_body(response).await;
     assert_eq!(body["code"], 404);
     assert_eq!(body["message"], "No enclaves found");
 }
 
 #[tokio::test]
 async fn test_decrypt_with_malformed_cbor_returns_400() {
-    let server = create_test_server();
-    let response = server
-        .post("/decrypt")
-        .content_type(CBOR_CT)
-        .bytes(Bytes::from(vec![0xFFu8; 8])) // not valid CBOR
-        .await;
-    response.assert_status_bad_request();
+    let response = post_decrypt(vec![0xFFu8; 8]).await; // not valid CBOR
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
 async fn test_decrypt_with_empty_vault_id_returns_400() {
-    let server = create_test_server();
     let body = cbor_encode(&cbor_map([
         ("vault_id", CborValue::Text("".into())),
         ("region", CborValue::Text("us-east-1".into())),
@@ -135,19 +148,14 @@ async fn test_decrypt_with_empty_vault_id_returns_400() {
         ("suite_id", CborValue::Bytes(vec![0u8; 10])),
         ("encrypted_private_key", CborValue::Bytes(vec![0xCDu8; 32])),
     ]));
-    let response = server
-        .post("/decrypt")
-        .content_type(CBOR_CT)
-        .bytes(Bytes::from(body))
-        .await;
-    response.assert_status_bad_request();
-    let body: serde_json::Value = response.json();
+    let response = post_decrypt(body).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body = json_body(response).await;
     assert_eq!(body["code"], 400);
 }
 
 #[tokio::test]
 async fn test_decrypt_with_invalid_region_returns_400() {
-    let server = create_test_server();
     let body = cbor_encode(&cbor_map([
         ("vault_id", CborValue::Text("v_test_123".into())),
         ("region", CborValue::Text("invalid-region".into())),
@@ -155,13 +163,9 @@ async fn test_decrypt_with_invalid_region_returns_400() {
         ("suite_id", CborValue::Bytes(vec![0u8; 10])),
         ("encrypted_private_key", CborValue::Bytes(vec![0xCDu8; 32])),
     ]));
-    let response = server
-        .post("/decrypt")
-        .content_type(CBOR_CT)
-        .bytes(Bytes::from(body))
-        .await;
-    response.assert_status_bad_request();
-    let body: serde_json::Value = response.json();
+    let response = post_decrypt(body).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body = json_body(response).await;
     assert_eq!(body["code"], 400);
 }
 
@@ -171,13 +175,8 @@ async fn test_decrypt_with_invalid_region_returns_400() {
 
 #[tokio::test]
 async fn test_oversized_request_body_returns_413() {
-    let server = create_test_server();
     // 1 MB + 1 byte exceeds tower-http's RequestBodyLimitLayer cap.
     let oversized_body = vec![b'a'; 1024 * 1024 + 1];
-    let response = server
-        .post("/decrypt")
-        .content_type(CBOR_CT)
-        .bytes(Bytes::from(oversized_body))
-        .await;
-    response.assert_status(axum::http::StatusCode::PAYLOAD_TOO_LARGE);
+    let response = post_decrypt(oversized_body).await;
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }

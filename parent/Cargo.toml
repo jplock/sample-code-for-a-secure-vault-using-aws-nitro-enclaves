@@ -42,7 +42,7 @@ vault-protocol = { workspace = true }
 vsock = { workspace = true }
 
 [dev-dependencies]
-axum-test = { workspace = true }
 ciborium = { workspace = true }
 proptest = { workspace = true, features = ["std"] }
 tokio-test = { workspace = true }
+tower = { workspace = true, features = ["util"] }
