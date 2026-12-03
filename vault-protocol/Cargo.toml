@@ -1,6 +1,6 @@
 [package]
 name = "vault-protocol"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Justin Plock <jplock@smoketurner.com>"]
 description = "Wire protocol between the parent and the Nitro Enclave (length-framed, versioned, CBOR-serialized)"
 edition.workspace = true
