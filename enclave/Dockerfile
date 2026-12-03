@@ -11,7 +11,9 @@
 # update. That build failure is intentional: re-pin deliberately (and
 # accept the new PCR0) rather than silently drifting.
 ARG RUST_IMAGE=public.ecr.aws/docker/library/rust:1.100.1-alpine@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915
-ARG ALPINE_IMAGE=public.ecr.aws/docker/library/alpine:3.23.4@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11
+# Must be the same Alpine release as RUST_IMAGE: the enclave binary is
+# dynamically linked against that image's musl (ld-musl) and libgcc_s.
+ARG ALPINE_IMAGE=public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 ####################################################################################################
 ## kmstool-enclave-cli image
@@ -50,6 +52,11 @@ RUN apk --no-cache add \
 RUN ln -s /usr/lib /usr/lib64
 
 WORKDIR /tmp/crt-builder
+
+# Sources are fetched by commit (release tag noted above each). Note that
+# aws-nitro-enclaves-sdk-c embeds `git describe` output as VERSION; its tags
+# are lightweight, so this resolves to "v0.2.1-unknown" either way (same as
+# the previous `git clone -b <tag>`), keeping the build deterministic.
 
 # Build AWS libcrypto
 # v1.41.1
