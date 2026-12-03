@@ -1,8 +1,10 @@
 # Copyright 2020-2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: MIT-0
 
-# Reproducible builds: pin base images to SHA256 digest
-# Update these digests when upgrading base images
+# Reproducible builds: base images are pinned by digest, the Rust toolchain
+# and cargo tools by exact version, and crates by Cargo.lock. The Amazon
+# Linux 2023 image locks dnf to the repository release it shipped with, so
+# `dnf install` resolves the same package versions for a given digest.
 
 ####################################################################################################
 ## Chef image - using Amazon Linux to ensure glibc compatibility at runtime
@@ -13,10 +15,11 @@ ARG SOURCE_DATE_EPOCH
 
 WORKDIR /app
 RUN dnf install -y gcc gcc-c++ make openssl-devel pkg-config
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+# Keep in sync with rust-toolchain.toml / workspace rust-version.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
 ENV PATH="/root/.cargo/bin:${PATH}"
 RUN rustup target add $TARGETPLATFORM
-RUN cargo install cargo-chef --locked
+RUN cargo install cargo-chef --version 0.1.78 --locked
 
 ####################################################################################################
 ## Planner image

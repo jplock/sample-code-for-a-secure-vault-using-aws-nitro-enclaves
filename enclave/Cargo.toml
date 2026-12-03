@@ -1,6 +1,6 @@
 [package]
 name = "enclave-vault"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Justin Plock <jplock@amazon.com>"]
 edition.workspace = true
 rust-version.workspace = true
@@ -21,16 +21,9 @@ workspace = true
 [dependencies]
 anyhow = { workspace = true }
 aws-lc-rs = { workspace = true }
-# `chrono` is a direct dep solely because the `cel` crate's `chrono`
-# feature exposes chrono types (`Value::Timestamp(chrono::DateTime<FixedOffset>)`,
-# `Value::Duration(chrono::Duration)`) through its public API, which
-# our CEL function shims in src/functions.rs (today_utc, age, date)
-# must name. The project otherwise prefers jiff; switch here only
-# after `cel` drops chrono from its public surface. As of v0.15.0
-# the chrono leak is still present.
-cel = { workspace = true, features = ["json", "chrono"] }
-chrono = { workspace = true, features = ["now"] }
+cel = { workspace = true, features = ["json"] }
 data-encoding = { workspace = true, features = ["alloc"] }
+jiff = { workspace = true, features = ["std"] }
 libc = { workspace = true }
 rayon = { workspace = true }
 rustls = { workspace = true, features = ["aws_lc_rs", "prefer-post-quantum"] }

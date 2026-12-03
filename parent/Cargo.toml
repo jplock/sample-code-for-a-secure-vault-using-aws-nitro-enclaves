@@ -1,6 +1,6 @@
 [package]
 name = "parent-vault"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Justin Plock <jplock@amazon.com>"]
 description = "Parent instance application for AWS Nitro Enclaves Vault"
 edition.workspace = true
@@ -42,7 +42,7 @@ vault-protocol = { workspace = true }
 vsock = { workspace = true }
 
 [dev-dependencies]
-axum-test = { workspace = true }
 ciborium = { workspace = true }
 proptest = { workspace = true, features = ["std"] }
 tokio-test = { workspace = true }
+tower = { workspace = true, features = ["util"] }

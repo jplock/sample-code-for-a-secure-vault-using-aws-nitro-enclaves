@@ -744,10 +744,11 @@ mod tests {
 
     #[test]
     fn test_complex() {
-        use chrono::{NaiveDate, Utc};
-
-        let expressions: HashMap<String, String> =
-            HashMap::from([("age".into(), "date(birth_date).age()".into())]);
+        let expressions: HashMap<String, String> = HashMap::from([
+            ("age".into(), "date(birth_date).age()".into()),
+            ("is_past".into(), "date(birth_date) < today_utc()".into()),
+            ("today".into(), "today_utc()".into()),
+        ]);
 
         let fields: HashMap<String, Value> = HashMap::from([
             ("first_name".into(), "Bob".into()),
@@ -756,18 +757,33 @@ mod tests {
 
         let (actual, errors) = execute_expressions(&fields, &expressions).unwrap();
 
-        let birth = NaiveDate::from_ymd_opt(1979, 1, 1).unwrap();
-        let expected_age = Utc::now().date_naive().years_since(birth).unwrap();
+        // A 1 January birthday has always been reached, so the age is
+        // simply the current UTC year minus 1979.
+        let today = actual.get("today").and_then(Value::as_str).unwrap();
+        let current_year: u64 = today.get(0..4).unwrap().parse().unwrap();
+        let expected_age = current_year - 1979;
 
         assert_eq!(actual.get("first_name"), Some(&Value::String("Bob".into())));
         assert_eq!(
             actual.get("birth_date"),
             Some(&Value::String("1979-01-01".into()))
         );
-        assert_eq!(
-            actual.get("age"),
-            Some(&Value::Number(u64::from(expected_age).into()))
-        );
+        assert_eq!(actual.get("age"), Some(&Value::Number(expected_age.into())));
+        assert_eq!(actual.get("is_past"), Some(&Value::Bool(true)));
         assert!(errors.is_empty());
+    }
+
+    #[test]
+    fn test_date_rejects_invalid_input() {
+        let expressions: HashMap<String, String> = HashMap::from([
+            ("bad_date".into(), "date('2023-02-29')".into()),
+            ("bad_age".into(), "'not-a-date'.age()".into()),
+        ]);
+
+        let (actual, errors) = execute_expressions(&HashMap::default(), &expressions).unwrap();
+
+        assert_eq!(actual.get("bad_date"), Some(&Value::Null));
+        assert_eq!(actual.get("bad_age"), Some(&Value::Null));
+        assert_eq!(errors.len(), 2);
     }
 }

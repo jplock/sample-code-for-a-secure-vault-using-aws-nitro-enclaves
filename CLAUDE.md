@@ -54,6 +54,8 @@ docker buildx bake -f docker-bake.hcl  # Builds parent-vault:latest and enclave-
 # For reproducible builds, set SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) before invoking
 ```
 
+Everything that feeds the enclave image (and therefore PCR0) is pinned: base images by digest (`RUST_IMAGE` / `ALPINE_IMAGE` in `enclave/Dockerfile`), C library sources by commit SHA, Alpine packages by exact `apk` version, `cargo-chef` by version, nsm-api's crates by the vendored `enclave/nsm-api.Cargo.lock`, and nitro-cli / Kaniko in `buildspec.yml`. The Rust toolchain is pinned in `rust-toolchain.toml`; when bumping it, also update `rust-version` in `Cargo.toml`, `.github/workflows/rust.yml`, `parent/Dockerfile` and `RUST_IMAGE`. Any pin change changes PCR0. A pinned `apk` version stops resolving once Alpine publishes an update, and the build failing then is intentional: re-pin deliberately.
+
 ### Full stack deployment
 ```bash
 ./deploy.sh   # Orchestrates VPC → KMS → CI/CodePipeline → Vault → API stacks via CloudFormation

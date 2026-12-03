@@ -1,0 +1,5 @@
+# Pins the Rust toolchain for local builds, CI and the Docker images.
+# Keep in sync with `rust-version` in Cargo.toml, the CI workflow and
+# the toolchain in parent/Dockerfile / RUST_IMAGE in enclave/Dockerfile.
+[toolchain]
+channel = "1.100.1"
