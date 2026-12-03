@@ -3,7 +3,13 @@ version: 0.2
 phases:
   install:
     commands:
-      - sudo dnf install --releasever=latest -y aws-nitro-enclaves-cli aws-nitro-enclaves-cli-devel
+      # Pinned: nitro-cli-devel supplies the kernel/init blobs baked into the
+      # EIF, so its version is part of PCR0. `--releasever=latest` is only
+      # needed so the CodeBuild image can see this version.
+      - >-
+        sudo dnf install --releasever=latest -y
+        aws-nitro-enclaves-cli-1.5.3-0.amzn2023
+        aws-nitro-enclaves-cli-devel-1.5.3-0.amzn2023
   build:
     commands:
       - echo Build started on `date`
@@ -20,7 +26,7 @@ phases:
         docker run --rm
         -v $(pwd):/workspace
         -v /tmp/enclave-output:/output
-        gcr.io/kaniko-project/executor:v1.23.2
+        gcr.io/kaniko-project/executor:v1.23.2@sha256:9e69fd4330ec887829c780f5126dd80edc663df6def362cd22e79bcdf00ac53f
         --dockerfile /workspace/enclave/Dockerfile
         --context /workspace
         --reproducible
