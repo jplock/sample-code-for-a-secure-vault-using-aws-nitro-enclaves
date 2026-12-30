@@ -16,7 +16,7 @@ ARG SOURCE_DATE_EPOCH
 WORKDIR /app
 RUN dnf install -y gcc gcc-c++ make openssl-devel pkg-config
 # Keep in sync with rust-toolchain.toml / workspace rust-version.
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.101.0
 ENV PATH="/root/.cargo/bin:${PATH}"
 RUN rustup target add $TARGETPLATFORM
 RUN cargo install cargo-chef --version 0.1.78 --locked

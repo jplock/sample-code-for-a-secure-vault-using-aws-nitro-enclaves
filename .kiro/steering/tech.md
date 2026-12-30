@@ -76,7 +76,7 @@ cd parent && make build-docker  # Docker image
 ### Python
 - Formatter: Black
 - Line length: 120 characters
-- Target: Python 3.13
+- Target: Python 3.14
 - Run `make format` before committing
 
 ### Rust

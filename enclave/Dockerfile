@@ -10,10 +10,10 @@
 # so an exact `apk add pkg=version` pin stops resolving once Alpine ships an
 # update. That build failure is intentional: re-pin deliberately (and
 # accept the new PCR0) rather than silently drifting.
-ARG RUST_IMAGE=public.ecr.aws/docker/library/rust:1.100.1-alpine@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915
+ARG RUST_IMAGE=public.ecr.aws/docker/library/rust:1.101.0-alpine@sha256:8d4d01b8a90fa378730b35ca7a07c6dae02c95a3b4ca5e4905807206f26ae997
 # Must be the same Alpine release as RUST_IMAGE: the enclave binary is
 # dynamically linked against that image's musl (ld-musl) and libgcc_s.
-ARG ALPINE_IMAGE=public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+ARG ALPINE_IMAGE=public.ecr.aws/docker/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 ####################################################################################################
 ## kmstool-enclave-cli image
@@ -33,21 +33,21 @@ ENV CMAKE_POLICY_VERSION_MINIMUM=3.5
 # make/linux-headers) determine the bytes of the statically linked C
 # libraries below.
 RUN apk --no-cache add \
-    p11-kit-server=0.26.2-r0 \
+    p11-kit-server=0.26.2-r1 \
     ca-certificates=20261020-r0 \
-    cmake=4.2.3-r0 \
+    cmake=4.3.4-r0 \
     binutils=2.45.1-r1 \
-    g++=15.2.0-r5 \
-    gcc=15.2.0-r5 \
-    libstdc++-dev=15.2.0-r5 \
-    git=2.54.1-r0 \
-    go=1.26.11-r0 \
-    perl=5.42.3-r0 \
-    curl=8.23.0-r0 \
+    g++=15.2.0-r9 \
+    gcc=15.2.0-r9 \
+    libstdc++-dev=15.2.0-r9 \
+    git=2.56.1-r0 \
+    go=1.27.5-r0 \
+    perl=5.44.0-r0 \
+    curl=8.24.0-r0 \
     make=4.4.1-r4 \
-    linux-headers=7.0.0-r1 \
-    shadow=4.20.4-r0 \
-    sudo=1.9.17_p2-r2
+    linux-headers=7.2.1-r0 \
+    shadow=4.20.5-r0 \
+    sudo=1.9.17_p2-r4
 
 RUN ln -s /usr/lib /usr/lib64
 
